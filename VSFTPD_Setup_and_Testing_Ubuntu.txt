@@ -1,0 +1,109 @@
+Configure VSFTPD on Ubuntu – Setup and Testing Steps
+
+Setup
+
+1.  Update package list
+
+    sudo apt update
+
+2.  Install VSFTPD
+
+    sudo apt install vsftpd -y
+
+3.  Start and enable the service
+
+    sudo systemctl start vsftpd
+    sudo systemctl enable vsftpd
+
+4.  Check service status
+
+    sudo systemctl status vsftpd
+
+5.  Backup the configuration
+
+    sudo cp /etc/vsftpd.conf /etc/vsftpd.conf.bak
+
+6.  Edit the configuration
+
+    sudo nano /etc/vsftpd.conf
+
+Ensure these settings exist:
+
+    anonymous_enable=NO
+    local_enable=YES
+    write_enable=YES
+    local_umask=022
+    listen=NO
+    listen_ipv6=YES
+
+Save and exit.
+
+7.  Restart VSFTPD
+
+    sudo systemctl restart vsftpd
+
+8.  Create an FTP user
+
+    sudo adduser ftpuser
+
+9.  Allow FTP through the firewall (if UFW is enabled)
+
+    sudo ufw allow 21/tcp
+    sudo ufw reload
+
+10. Find the server IP address
+
+    hostname -I
+
+------------------------------------------------------------------------
+
+Testing
+
+Test 1: Verify the service
+
+    sudo systemctl status vsftpd
+
+Expected: Active: active (running)
+
+Test 2: Verify Port 21
+
+    sudo ss -tlnp | grep :21
+
+Expected: Port 21 is listening.
+
+Test 3: Connect from the same machine
+
+    ftp localhost
+
+or
+
+    ftp 127.0.0.1
+
+Test 4: Connect from another machine
+
+    ftp <server_ip>
+
+Example:
+
+    ftp 192.168.1.100
+
+Login with:
+
+-   Username: ftpuser
+-   Password: (password created)
+
+Test 5: FTP Commands
+
+    ls
+    pwd
+    mkdir test
+    put file.txt
+    get file.txt
+    delete file.txt
+    bye
+
+Expected Result
+
+-   VSFTPD service is running.
+-   Client connects successfully.
+-   File upload (put) and download (get) work correctly.

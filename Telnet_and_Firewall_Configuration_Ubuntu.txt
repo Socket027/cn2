@@ -1,0 +1,126 @@
+7(a) Telnet Server Configuration (Ubuntu)
+
+Setup Steps
+
+1.  Update packages
+
+    sudo apt update
+
+2.  Install Telnet server and client
+
+    sudo apt install openbsd-inetd telnetd -y
+    sudo apt install telnet -y
+
+3.  Start and enable the Telnet service
+
+    sudo systemctl start openbsd-inetd
+    sudo systemctl enable openbsd-inetd
+
+4.  Check service status
+
+    sudo systemctl status openbsd-inetd
+
+5.  Verify Telnet port (23)
+
+    sudo ss -tlnp | grep :23
+
+6.  Find server IP
+
+    hostname -I
+
+7.  Connect to the Telnet server
+
+    telnet <server_ip>
+
+Example:
+
+    telnet 192.168.1.100
+
+8.  Exit Telnet
+
+    exit
+
+------------------------------------------------------------------------
+
+Testing Telnet
+
+Verify the service:
+
+    sudo systemctl status openbsd-inetd
+
+Verify port 23:
+
+    sudo ss -tlnp | grep :23
+
+Connect:
+
+    telnet localhost
+
+or
+
+    telnet <server_ip>
+
+Expected: Login prompt appears.
+
+------------------------------------------------------------------------
+
+7(b) Firewall Configuration (Ubuntu)
+
+Setup Steps
+
+1.  Install UFW
+
+    sudo apt install ufw -y
+
+2.  Check firewall status
+
+    sudo ufw status
+
+3.  Enable firewall
+
+    sudo ufw enable
+
+4.  Allow SSH
+
+    sudo ufw allow 22/tcp
+
+5.  Allow FTP
+
+    sudo ufw allow 21/tcp
+
+6.  Allow Telnet
+
+    sudo ufw allow 23/tcp
+
+7.  Allow HTTP
+
+    sudo ufw allow 80/tcp
+
+8.  Allow HTTPS
+
+    sudo ufw allow 443/tcp
+
+9.  View rules
+
+    sudo ufw status numbered
+
+10. Disable firewall (if required)
+
+    sudo ufw disable
+
+------------------------------------------------------------------------
+
+Testing Firewall
+
+Check firewall status:
+
+    sudo ufw status
+
+Expected output:
+
+-   Status: active
+-   22/tcp ALLOW
+-   21/tcp ALLOW
+-   23/tcp ALLOW
+-   80/tcp ALLOW
+-   443/tcp ALLOW

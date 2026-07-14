@@ -1,0 +1,1792 @@
+2. Socket Programming (TCP & UDP) under Unix Domain 
+
+
+
+
+#UNIX TCP SERVER
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+#define SOCKET_PATH "unix_tcp_socket"
+
+int main() {
+    int server_fd, client_fd;
+    struct sockaddr_un addr;
+    char buffer[100];
+
+    unlink(SOCKET_PATH);
+
+    server_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    addr.sun_family = AF_UNIX;
+    strcpy(addr.sun_path, SOCKET_PATH);
+
+    bind(server_fd, (struct sockaddr *)&addr, sizeof(addr));
+
+    listen(server_fd, 5);
+
+    printf("Waiting for client...\n");
+while(1){
+    client_fd = accept(server_fd, NULL, NULL);
+
+    read(client_fd, buffer, sizeof(buffer));
+    printf("Client: %s\n", buffer);
+
+    write(client_fd, "Hello Client", 12);
+
+    close(client_fd);
+}
+    close(server_fd);
+
+    unlink(SOCKET_PATH);
+
+    return 0;
+}
+
+
+
+#UNIX TCP CLIENT
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+#define SOCKET_PATH "unix_tcp_socket"
+
+int main() {
+    int sockfd;
+    struct sockaddr_un addr;
+    char buffer[100];
+
+    sockfd = socket(AF_UNIX, SOCK_STREAM, 0);
+
+    addr.sun_family = AF_UNIX;
+    strcpy(addr.sun_path, SOCKET_PATH);
+
+    connect(sockfd, (struct sockaddr *)&addr, sizeof(addr));
+
+    write(sockfd, "Hello Server", 12);
+
+    read(sockfd, buffer, sizeof(buffer));
+
+    printf("Server: %s\n", buffer);
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#UNIX UDP SERVER 
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+#define SERVER_PATH "unix_udp_server"
+
+int main()
+{
+    int sockfd;
+    struct sockaddr_un server_addr, client_addr;
+    socklen_t len;
+    char buffer[100];
+
+    unlink(SERVER_PATH);
+
+    sockfd = socket(AF_UNIX, SOCK_DGRAM, 0);
+
+    server_addr.sun_family = AF_UNIX;
+    strcpy(server_addr.sun_path, SERVER_PATH);
+
+    bind(sockfd, (struct sockaddr *)&server_addr, sizeof(server_addr));
+
+    printf("UDP Server Waiting...\n");
+
+    while (1)
+    {
+        len = sizeof(client_addr);
+        memset(buffer, 0, sizeof(buffer));
+
+        recvfrom(sockfd, buffer, sizeof(buffer), 0,
+                 (struct sockaddr *)&client_addr, &len);
+
+        printf("Client: %s\n", buffer);
+
+        sendto(sockfd, "Hello Client", 12, 0,
+               (struct sockaddr *)&client_addr, len);
+    }
+
+    close(sockfd);
+    unlink(SERVER_PATH);
+
+    return 0;
+}
+
+
+
+
+#UNIX UDP CLIENT
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+#define SERVER_PATH "unix_udp_server"
+#define CLIENT_PATH "unix_udp_client"
+
+int main()
+{
+    int sockfd;
+    struct sockaddr_un server_addr, client_addr;
+    socklen_t len;
+    char buffer[100];
+
+    unlink(CLIENT_PATH);
+
+    sockfd = socket(AF_UNIX, SOCK_DGRAM, 0);
+
+    client_addr.sun_family = AF_UNIX;
+    strcpy(client_addr.sun_path, CLIENT_PATH);
+
+    bind(sockfd, (struct sockaddr *)&client_addr, sizeof(client_addr));
+
+    server_addr.sun_family = AF_UNIX;
+    strcpy(server_addr.sun_path, SERVER_PATH);
+
+    while (1)
+    {
+        printf("Enter message: ");
+        fgets(buffer, sizeof(buffer), stdin);
+
+        sendto(sockfd, buffer, strlen(buffer), 0,
+               (struct sockaddr *)&server_addr, sizeof(server_addr));
+
+        len = sizeof(server_addr);
+
+        memset(buffer, 0, sizeof(buffer));
+
+        recvfrom(sockfd, buffer, sizeof(buffer), 0,
+                 (struct sockaddr *)&server_addr, &len);
+
+        printf("Server: %s\n", buffer);
+    }
+
+    close(sockfd);
+    unlink(CLIENT_PATH);
+
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3. TCP ECHO Server and Client Implementation under Internet Domain
+
+
+
+
+
+#TCP SERVER INTERNET DOMAIN
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main(int argc, char *argv[])
+{
+    if (argc != 2)
+    {
+        printf("Usage: %s <port>\n", argv[0]);
+        return 1;
+    }
+
+    int server_fd, client_fd, port = atoi(argv[1]);
+    struct sockaddr_in server, client;
+    socklen_t len;
+    char buffer[1024];
+
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    server.sin_family = AF_INET;
+    server.sin_addr.s_addr = INADDR_ANY;
+    server.sin_port = htons(port);
+
+    bind(server_fd, (struct sockaddr *)&server, sizeof(server));
+    listen(server_fd, 5);
+
+    printf("Echo Server Waiting on Port %d...\n", port);
+
+    while (1)
+    {
+        len = sizeof(client);
+
+        client_fd = accept(server_fd,
+                           (struct sockaddr *)&client,
+                           &len);
+
+        memset(buffer, 0, sizeof(buffer));
+
+        recv(client_fd, buffer, sizeof(buffer), 0);
+
+        printf("Client: %s\n", buffer);
+
+        send(client_fd, buffer, strlen(buffer), 0);
+
+        close(client_fd);
+    }
+}
+
+
+
+
+
+#TCP _CLIENT INTERNET DOMAIN
+
+
+
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main(int argc, char *argv[])
+{
+    if (argc != 3)
+    {
+        printf("Usage: %s <Server_IP> <Port>\n", argv[0]);
+        return 1;
+    }
+
+    int sockfd, port = atoi(argv[2]);
+    struct sockaddr_in server;
+    char buffer[1024];
+
+    sockfd = socket(AF_INET, SOCK_STREAM, 0);
+
+    server.sin_family = AF_INET;
+    server.sin_port = htons(port);
+
+    inet_pton(AF_INET, argv[1], &server.sin_addr);
+
+    connect(sockfd, (struct sockaddr *)&server, sizeof(server));
+
+    printf("Enter Message: ");
+    fgets(buffer, sizeof(buffer), stdin);
+
+    send(sockfd, buffer, strlen(buffer), 0);
+
+    memset(buffer, 0, sizeof(buffer));
+
+    recv(sockfd, buffer, sizeof(buffer), 0);
+
+    printf("Echo from Server: %s", buffer);
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+4. UDP ECHO Client–Server Implementation using Internet Domain Sockets
+
+
+
+
+#UDP SERVER INTERNET DOMAIN
+
+
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main(int argc, char *argv[])
+{
+    if (argc != 2)
+    {
+        printf("Usage: %s <Port>\n", argv[0]);
+        return 1;
+    }
+
+    int sockfd, port = atoi(argv[1]);
+    char buffer[1024];
+    struct sockaddr_in server, client;
+    socklen_t len;
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+
+    server.sin_family = AF_INET;
+    server.sin_addr.s_addr = INADDR_ANY;
+    server.sin_port = htons(port);
+
+    bind(sockfd, (struct sockaddr *)&server, sizeof(server));
+
+    printf("UDP Echo Server Waiting on Port %d...\n", port);
+
+    while (1)
+    {
+        len = sizeof(client);
+
+        memset(buffer, 0, sizeof(buffer));
+
+        recvfrom(sockfd, buffer, sizeof(buffer), 0,
+                 (struct sockaddr *)&client, &len);
+
+        printf("Client: %s", buffer);
+
+        sendto(sockfd, buffer, strlen(buffer), 0,
+               (struct sockaddr *)&client, len);
+    }
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+
+
+
+#UDP CLIENT INTERNET DOMAIN
+
+
+
+
+
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+int main(int argc, char *argv[])
+{
+    if (argc != 3)
+    {
+        printf("Usage: %s <Server_IP> <Port>\n", argv[0]);
+        return 1;
+    }
+
+    int sockfd, port = atoi(argv[2]);
+    char buffer[1024];
+    struct sockaddr_in server;
+    socklen_t len;
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+
+    server.sin_family = AF_INET;
+    server.sin_port = htons(port);
+    inet_pton(AF_INET, argv[1], &server.sin_addr);
+
+    while (1)
+    {
+        printf("Enter Message: ");
+        fgets(buffer, sizeof(buffer), stdin);
+
+        sendto(sockfd, buffer, strlen(buffer), 0,
+               (struct sockaddr *)&server, sizeof(server));
+
+        memset(buffer, 0, sizeof(buffer));
+
+        len = sizeof(server);
+
+        recvfrom(sockfd, buffer, sizeof(buffer), 0,
+                 (struct sockaddr *)&server, &len);
+
+        printf("Echo from Server: %s", buffer);
+    }
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+5. CRC : Sender and Receiver
+
+
+
+#CRC RECEVER
+
+
+
+#include <stdio.h>
+#include <string.h>
+int main() {
+char received[100], divisor[20];
+char temp[100];
+int receivedLen, divisorLen;
+int error = 0;
+printf("Enter Received Codeword: ");
+scanf("%s", received);
+printf("Enter Generator (Divisor): ");
+scanf("%s", divisor);
+receivedLen = strlen(received);
+divisorLen = strlen(divisor);
+strcpy(temp, received);
+for(int i = 0; i <= receivedLen - divisorLen; i++) {
+if(temp[i] == '1') {
+for(int j = 0; j < divisorLen; j++) {
+temp[i + j] =
+(temp[i + j] == divisor[j]) ? '0' : '1';
+}
+}
+}
+printf("\nRemainder: ");
+for(int i = receivedLen - divisorLen + 1; i < receivedLen; i++) {
+printf("%c", temp[i]);
+if(temp[i] != '0')
+error = 1;
+}
+if(error) printf("\n\nError Detected in Received Data.\n");
+else printf("\n\nNo Error Detected. Data Accepted.\n");
+return 0;
+}
+
+
+
+
+
+#CRC SENDER
+
+
+
+#include <stdio.h>
+#include <string.h>
+void xorOperation(char *temp, char *divsr, int divLen) {
+for(int i = 1; i < divLen; i++) {
+temp[i] = (temp[i] == divsr[i]) ? '0' : '1';
+}
+}
+int main() {
+char data[100], divisor[20];
+char temp[100], transmitted[100];
+int dataLen, divisorLen;
+printf("Enter Data Bits: ");
+scanf("%s", data);
+printf("Enter Generator (Divisor): ");
+scanf("%s", divisor);
+dataLen = strlen(data);
+divisorLen = strlen(divisor);
+strcpy(temp, data);
+// Append zeros
+for(int i = 0; i < divisorLen - 1; i++)
+temp[dataLen + i] = '0';
+temp[dataLen + divisorLen - 1] = '\0';
+char remainder[100];
+strcpy(remainder, temp);
+for(int i = 0; i <= dataLen - 1; i++) {
+if(remainder[i] == '1') {
+for(int j = 0; j < divisorLen; j++) {
+remainder[i + j] =
+(remainder[i + j] == divisor[j]) ? '0' : '1';
+}
+}
+}
+strcpy(transmitted, data);
+// Append CRC bits
+for(int i = 0; i < divisorLen - 1; i++)
+transmitted[dataLen + i] = remainder[dataLen + i];
+transmitted[dataLen + divisorLen - 1] = '\0';
+printf("\nCRC Remainder : ");
+for(int i = dataLen; i < dataLen + divisorLen - 1; i++)
+printf("%c", remainder[i]);
+printf("\nTransmitted Codeword : %s\n", transmitted);
+return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+6. Configure FTP using VSFTPD
+
+
+
+
+
+
+Configure VSFTPD on Ubuntu – Setup and Testing Steps
+
+Setup
+
+1.  Update package list
+
+    sudo apt update
+
+2.  Install VSFTPD
+
+    sudo apt install vsftpd -y
+
+3.  Start and enable the service
+
+    sudo systemctl start vsftpd
+    sudo systemctl enable vsftpd
+
+4.  Check service status
+
+    sudo systemctl status vsftpd
+
+5.  Backup the configuration
+
+    sudo cp /etc/vsftpd.conf /etc/vsftpd.conf.bak
+
+6.  Edit the configuration
+
+    sudo nano /etc/vsftpd.conf
+
+Ensure these settings exist:
+
+    anonymous_enable=NO
+    local_enable=YES
+    write_enable=YES
+    local_umask=022
+    listen=NO
+    listen_ipv6=YES
+
+Save and exit.
+
+7.  Restart VSFTPD
+
+    sudo systemctl restart vsftpd
+
+8.  Create an FTP user
+
+    sudo adduser ftpuser
+
+9.  Allow FTP through the firewall (if UFW is enabled)
+
+    sudo ufw allow 21/tcp
+    sudo ufw reload
+
+10. Find the server IP address
+
+    hostname -I
+
+------------------------------------------------------------------------
+
+Testing
+
+Test 1: Verify the service
+
+    sudo systemctl status vsftpd
+
+Expected: Active: active (running)
+
+Test 2: Verify Port 21
+
+    sudo ss -tlnp | grep :21
+
+Expected: Port 21 is listening.
+
+Test 3: Connect from the same machine
+
+    ftp localhost
+
+or
+
+    ftp 127.0.0.1
+
+Test 4: Connect from another machine
+
+    ftp <server_ip>
+
+Example:
+
+    ftp 192.168.1.100
+
+Login with:
+
+-   Username: ftpuser
+-   Password: (password created)
+
+Test 5: FTP Commands
+
+    ls
+    pwd
+    mkdir test
+    put file.txt
+    get file.txt
+    delete file.txt
+    bye
+
+Expected Result
+
+-   VSFTPD service is running.
+-   Client connects successfully.
+-   File upload (put) and download (get) work correctly.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+7. a) Telnet Server Configuration,
+    b) Firewall Configuration
+
+
+
+
+
+
+
+7(a) Telnet Server Configuration (Ubuntu)
+
+Setup Steps
+
+1.  Update packages
+
+    sudo apt update
+
+2.  Install Telnet server and client
+
+    sudo apt install openbsd-inetd telnetd -y
+    sudo apt install telnet -y
+
+3.  Start and enable the Telnet service
+
+    sudo systemctl start openbsd-inetd
+    sudo systemctl enable openbsd-inetd
+
+4.  Check service status
+
+    sudo systemctl status openbsd-inetd
+
+5.  Verify Telnet port (23)
+
+    sudo ss -tlnp | grep :23
+
+6.  Find server IP
+
+    hostname -I
+
+7.  Connect to the Telnet server
+
+    telnet <server_ip>
+
+Example:
+
+    telnet 192.168.1.100
+
+8.  Exit Telnet
+
+    exit
+
+------------------------------------------------------------------------
+
+Testing Telnet
+
+Verify the service:
+
+    sudo systemctl status openbsd-inetd
+
+Verify port 23:
+
+    sudo ss -tlnp | grep :23
+
+Connect:
+
+    telnet localhost
+
+or
+
+    telnet <server_ip>
+
+Expected: Login prompt appears.
+
+------------------------------------------------------------------------
+
+7(b) Firewall Configuration (Ubuntu)
+
+Setup Steps
+
+1.  Install UFW
+
+    sudo apt install ufw -y
+
+2.  Check firewall status
+
+    sudo ufw status
+
+3.  Enable firewall
+
+    sudo ufw enable
+
+4.  Allow SSH
+
+    sudo ufw allow 22/tcp
+
+5.  Allow FTP
+
+    sudo ufw allow 21/tcp
+
+6.  Allow Telnet
+
+    sudo ufw allow 23/tcp
+
+7.  Allow HTTP
+
+    sudo ufw allow 80/tcp
+
+8.  Allow HTTPS
+
+    sudo ufw allow 443/tcp
+
+9.  View rules
+
+    sudo ufw status numbered
+
+10. Disable firewall (if required)
+
+    sudo ufw disable
+
+------------------------------------------------------------------------
+
+Testing Firewall
+
+Check firewall status:
+
+    sudo ufw status
+
+Expected output:
+
+-   Status: active
+-   22/tcp ALLOW
+-   21/tcp ALLOW
+-   23/tcp ALLOW
+-   80/tcp ALLOW
+-   443/tcp ALLOW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8. Stop and Wait ARQ (Sender & Receiver)
+
+
+
+
+
+#SW RECEVER
+
+
+#include <stdio.h>
+#include <strings.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <time.h>
+
+#define MAXBUF 1024
+#define PORT 50000
+#define TIMEOUT 5
+
+struct head {
+   int seqno,ackno,frmno;
+   };
+
+struct frame {
+  struct head header;
+  char data [MAXBUF];
+  };
+
+void timestamp(){
+    time_t rawtime;
+    struct tm *info;
+    char buffer[10];
+
+    time(&rawtime);
+    info = localtime(&rawtime);
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", info);
+    printf("%s: ", buffer);
+    }
+
+void sendAck(int com, int ackw, int fno, int th) {
+struct frame f;
+f.header.seqno = -1;
+f.header.ackno = ackw;
+f.header.frmno = fno;
+timestamp();
+printf("Sending Ack[%d] %d (Reply) .... ...... \n",fno,ackw);
+send(com,&f,sizeof(f),0);
+}
+
+
+int main(int argc, char *argv[]) {
+struct sockaddr_in this, sendr;
+int sock, comm, count,n,sno;
+socklen_t len;
+int seq,ack=0,flag=1,noise;
+struct frame frm;
+
+if(argc!=2) {
+   printf("\tUsage: %s <noise threshold level>\n\n",argv[0]);
+   exit(-1);
+   }
+bzero(&this,sizeof(this));
+this.sin_family = AF_INET;
+this.sin_port = htons(PORT);
+this.sin_addr.s_addr = INADDR_ANY;
+
+//printf("Enter mode (0 - 4): ");
+//scanf("%d",&noise);
+
+if((sock = socket(AF_INET,SOCK_STREAM,0)) < 0) {
+   perror ("Socket error!: ");
+   exit(-2);
+   }
+
+if(bind(sock,(struct sockaddr *)&this,sizeof(this)) < 0) {
+   perror ("Bind error!: ");
+   exit(-3);
+   }
+
+listen(sock,10);
+len = sizeof(sendr);
+bzero(&sendr,len);
+
+if((comm = accept(sock,(struct sockaddr *)&sendr,&len)) < 0) {
+   perror ("Channel error!: ");
+   exit(-4);
+   }
+timestamp();
+printf("Channel established with %s at port %d \n",inet_ntoa(sendr.sin_addr),ntohs(sendr.sin_port));
+count = 0;
+noise=0;
+/* Stop & Wait ARQ: */
+for(;;) {
+/*   if(count>=5) {
+      noise = rand() % 5;
+      count = 0;
+      }*/
+
+   n = recv(comm,&frm,sizeof(frm),0);
+   seq = frm.header.seqno;
+   sno = frm.header.frmno;
+   flag=1;
+   if(count==0) {
+      timestamp();
+      switch(noise) {
+   	case 0: printf("Normal Operation: ...... ......\n");
+        	printf("=========================================\n");
+        	break;
+   	case 1: printf("Frame Lost:...... ......\n");
+        	printf("==================================\n");
+		flag=0;
+		break;
+   	case 2: printf("Damaged Frame: ...... ......\n");
+        	printf("======================================\n");
+		flag=0;
+        	break;
+	case 3: printf("Ack Lost: ...... ......\n");
+        	printf("=================================\n");
+		flag=0;
+        	break;
+	case 4: printf("Delayed Ack: ...... ......\n");
+        	printf("====================================\n");
+		break;
+	}
+     if(noise!=0) sleep(TIMEOUT+1);
+     }
+
+   if(flag) {
+      timestamp();
+      if(seq!=ack) {
+	 printf("Duplicate: Received Old frame[%d] %d, Discarding frame!\n",ack,sno);
+	 }
+      else {
+         printf ("Received frame[%d] %d, from sender(%d bytes).\n",sno,seq,n);
+         ack = seq ^ 1; //ack is alternate of seq
+         sendAck(comm,ack,sno,atoi(argv[1]));
+         //frno=sno;
+         }
+      }
+   count++;
+   if (count>=5) {
+      noise=(noise+1)%5;
+      count=0;
+      }
+   }
+close(comm);
+close(sock);
+return 0;
+}
+
+
+
+
+
+
+#SW SENDER
+
+
+
+
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <netinet/in.h>
+#include <sys/time.h>
+#include <signal.h>
+#include <fcntl.h>
+#include <time.h>
+
+#define MAXBUF 1024
+#define PORT 50000
+#define STR "This is Stop and Wait ARQ"
+#define TIMEOUT 5
+char mystr[MAXBUF];
+struct itimerval value;
+struct frame fr;
+int sock,fcount=0;
+
+struct head {
+   int seqno,ackno,frmno;
+   };
+
+struct frame {
+  struct head header;
+  char data [MAXBUF];
+  };
+
+
+void timestamp(){
+    time_t rawtime;
+    struct tm *info;
+    char buffer[10];
+
+    time(&rawtime);
+    info = localtime(&rawtime);
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", info);
+    printf("%s: ", buffer);
+    }
+
+void handler(int sig){
+   int n,ack,fno;//n, seq;
+   struct frame f;
+   switch(sig){
+    	case SIGIO :
+		//printf("SIGIO................\n");
+		n = recv(sock, &f, sizeof(f), 0);
+		ack = f.header.ackno;
+		fno = f.header.frmno;
+		timestamp();
+		printf("SUCCESS: Ack[%d] %d received (%d bytes.) \n",fno,ack,n);
+		fr.header.seqno = ack;
+  		fr.header.ackno = -1;
+		sprintf(mystr, "%d ", fcount);
+		strcat(mystr,STR);
+		fr.header.frmno = fcount++;
+  		strcpy(fr.data, mystr);
+  		//send(sock, &fr, sizeof(fr), 0);
+		timestamp();
+		printf("TRANSIT: Sending new frame[%d] %d\n",fr.header.frmno,ack);
+		//sleep(2);
+		send(sock, &fr, sizeof(fr), 0);
+		value.it_value.tv_sec = TIMEOUT;
+  		setitimer(ITIMER_REAL, &value, 0);
+		sleep(2);
+		break;
+
+	case SIGALRM :
+		timestamp();
+		printf("TIMEOUT: Frame[%d] %d retransmitted.....\n",fr.header.frmno,fr.header.seqno);
+		printf("===============================================\n");
+		send(sock, &fr, sizeof(fr), 0);
+		value.it_value.tv_sec = TIMEOUT;
+  		setitimer(ITIMER_REAL, &value, 0);
+		break;
+	}
+   }
+
+
+int main(int argc, char *argv[]) {
+   struct sockaddr_in recvr;
+   struct sigaction ioact,alrmact;
+   timestamp();
+
+   if(argc!=2) {
+      printf("\tUsage: %s <IP address of the Receiver Machine!>\n\n",argv[0]);
+      exit(-1);
+      }
+   memset(&recvr,0,sizeof(recvr));
+   recvr.sin_family = AF_INET;
+   recvr.sin_port = htons(PORT);
+   if(inet_aton(argv[1],&recvr.sin_addr)==0) {
+      perror("Address conversion error!");
+      exit(-2);
+      }
+
+   if((sock = socket(AF_INET,SOCK_STREAM,0)) < 0) {
+      perror ("Socket error!: ");
+      exit(-2);
+      }
+
+   if(connect(sock,(struct sockaddr *)&recvr,sizeof(recvr)) < 0) {
+      perror ("No channel could be established!: ");
+      exit(-3);
+      }
+
+   printf("Channel established.\n");
+
+   ioact.sa_handler = handler;
+   sigemptyset(&ioact.sa_mask);
+   sigaddset(&ioact.sa_mask, SIGALRM);
+   sigaction(SIGIO, &ioact, NULL);
+
+   alrmact.sa_handler = handler;
+   sigemptyset(&alrmact.sa_mask);
+   sigaddset(&alrmact.sa_mask, SIGIO);
+   sigaction(SIGALRM, &alrmact, NULL);
+
+   fcntl(sock, F_SETOWN, getpid());
+   fcntl(sock, F_SETFL, O_ASYNC);
+
+   fr.header.seqno = 0;
+   fr.header.ackno = -1;
+   fr.header.frmno = fcount++;
+   strcpy(fr.data, STR);
+   timestamp();
+   printf("TRANSIT: Sending first frame[%d] 0\n",fr.header.frmno);
+   send(sock, &fr, sizeof(fr), 0);
+   value.it_value.tv_sec = TIMEOUT;
+   setitimer(ITIMER_REAL, &value, 0);
+
+   for(;;) {
+      sleep(10);
+      }
+
+   close(sock);
+   return 0;
+   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+9. Go-Back-N ARQ (Sender & Receiver)
+
+
+
+
+#GBN RECEIVER
+
+
+
+#include <stdio.h>
+#include <strings.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <time.h>
+
+#define MAXBUF 1024
+#define PORT 50000
+#define TIMEOUT 5
+
+struct head {
+   int seqno,ackno,nakno;
+   };
+
+struct frame {
+  struct head header;
+  char data [MAXBUF];
+  };
+
+void timestamp(){
+    time_t rawtime;
+    struct tm *info;
+    char buffer[10];
+
+    time(&rawtime);
+    info = localtime(&rawtime);
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", info);
+    printf("%s: ", buffer);
+    }
+
+void sendAck(int com, int ackw, int th) {
+struct frame f;
+int noise;//,len;
+noise=rand()%10;
+if(noise < th) {
+  f.header.seqno = -1;
+  f.header.ackno = ackw;
+  f.header.nakno = -1;
+  send(com,&f,sizeof(f),0);
+  //print sending...
+  }
+  else printf("Channel is too noisy!!!\n"); 
+//timestamp();
+}
+
+void sendNak(int com, int nak, int th) {
+struct frame f;
+int noise;//,len;
+noise=rand()%10;
+if(noise < th) {
+  f.header.seqno = -1;
+  f.header.ackno = -1;
+  f.header.nakno = nak;
+  send(com,&f,sizeof(f),0);
+  //print sending...
+  }
+  else printf("Channel is too noisy!!!\n"); 
+//timestamp();
+}
+
+
+int main(int argc, char *argv[]) {
+struct sockaddr_in this, sendr;
+int sock, comm,n;// count,n,sno;
+socklen_t len;
+int seq,ack=0;//,noise;//flag, expected ack=0
+struct frame frm;
+
+if(argc!=2) {
+   printf("\tUsage: %s <noise threshold level>\n\n",argv[0]);
+   exit(-1);
+   }
+
+
+bzero(&this,sizeof(this));
+this.sin_family = AF_INET;
+this.sin_port = htons(PORT);
+this.sin_addr.s_addr = INADDR_ANY;
+
+//printf("Enter mode (0 - 4): ");
+//scanf("%d",&noise);
+
+if((sock = socket(AF_INET,SOCK_STREAM,0)) < 0) {
+   perror ("Socket error!: ");
+   exit(-2);
+   }
+
+if(bind(sock,(struct sockaddr *)&this,sizeof(this)) < 0) {
+   perror ("Bind error!: ");
+   exit(-3);
+   }
+
+listen(sock,10);
+len = sizeof(sendr);
+bzero(&sendr,len);
+
+if((comm = accept(sock,(struct sockaddr *)&sendr,&len)) < 0) {
+   perror ("Channel error!: ");
+   exit(-4);
+   }
+timestamp();
+printf("Channel established with %s at port %d \n",inet_ntoa(sendr.sin_addr),ntohs(sendr.sin_port));
+//count = 0;
+//noise=0;
+/* Stop & Wait ARQ: */
+for(;;) {
+   n = recv(comm,&frm,sizeof(frm),0);
+   seq = frm.header.seqno;
+   if(seq==ack) {//received new frame
+      ack++;
+      printf("new frame %d received \t ",seq);
+      printf("sending Ack %d\n",ack);
+      sendAck(comm,ack,atoi(argv[1]));
+      }
+   else if(seq<ack){//old frame received
+      printf("duplicate frame %d received \t ",seq);
+      printf("...sending Ack %d\n",ack);
+      sendAck(comm,ack,atoi(argv[1]));
+      }
+   else {//out of order frame
+      printf("out of order frame %d received \t ",seq);
+      printf("... sending Noack %d\n",ack);
+      sendNak(comm,ack,atoi(argv[1]));
+      }
+ //  }
+   if(n==0) break;
+   }
+close(comm);
+close(sock);
+return 0;
+}
+
+
+
+
+
+#GBN SENDER
+
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include <netinet/in.h>
+#include <sys/time.h>
+#include <signal.h>
+#include <fcntl.h>
+#include <time.h>
+
+#define MAXBUF 1024
+#define PORT 50000
+#define STR "This is Stop and Wait ARQ"
+#define TIMEOUT 5
+char mystr[MAXBUF];
+struct itimerval value;
+struct frame fr;
+int sock,window,slast,srecent;//fcount=0;
+
+struct head {
+   int seqno,ackno,nakno;
+   };
+
+struct frame {
+  struct head header;
+  char data [MAXBUF];
+  };
+
+
+void timestamp(){
+    time_t rawtime;
+    struct tm *info;
+    char buffer[10];
+
+    time(&rawtime);
+    info = localtime(&rawtime);
+    strftime(buffer, sizeof(buffer), "%H:%M:%S", info);
+    printf("%s: ", buffer);
+    }
+
+void handler(int sig){
+   int ack,nak,n;//, seq;
+   struct frame f;
+   switch(sig){
+    	case SIGIO :
+		//printf("SIGIO................\n");
+		n = recv(sock, &f, sizeof(f), 0);
+		ack = f.header.ackno;
+		nak = f.header.nakno;
+		timestamp();
+		if((nak > -1) && (ack == -1)){
+		  printf("Received Nak %d\t",nak);
+		  srecent=nak;
+		  }
+		else {
+		  printf("Ack %d received(%d bytes)\t",ack,n);
+		  slast = ack;
+		  }
+		break;
+	case SIGALRM :
+		timestamp();
+		printf("TIMEOUT: going back to slast = %d\n",slast);
+		printf("===============================================\n");
+		srecent = slast;
+		break;
+	case SIGINT:
+		close(sock);
+		printf("Thanks of using this...Exiting.\n");
+		exit(0);
+		break;
+	}
+   }
+
+
+int main(int argc, char *argv[]) {
+   struct sockaddr_in recvr;
+   struct sigaction ioact,alrmact,intact;
+//   int flags;
+   timestamp();
+
+   if(argc!=3) {
+      printf("\tUsage: %s <IP address of the Receiver><send window>\n\n",argv[0]);
+      exit(-1);
+      }
+   window=atoi(argv[2]);
+   memset(&recvr,0,sizeof(recvr));
+   recvr.sin_family = AF_INET;
+   recvr.sin_port = htons(PORT);
+   if(inet_aton(argv[1],&recvr.sin_addr)==0) {
+      perror("Address conversion error!");
+      exit(-2);
+      }
+
+   if((sock = socket(AF_INET,SOCK_STREAM,0)) < 0) {
+      perror ("Socket error!: ");
+      exit(-2);
+      }
+
+   if(connect(sock,(struct sockaddr *)&recvr,sizeof(recvr)) < 0) {
+      perror ("No channel could be established!: ");
+      exit(-3);
+      }
+
+   printf("Channel established.\n");
+
+   ioact.sa_handler = handler;
+   sigemptyset(&ioact.sa_mask);
+   sigaddset(&ioact.sa_mask, SIGALRM);
+   sigaction(SIGIO, &ioact, NULL);
+
+   alrmact.sa_handler = handler;
+   sigemptyset(&alrmact.sa_mask);
+   sigaddset(&alrmact.sa_mask, SIGIO);
+   sigaction(SIGALRM, &alrmact, NULL);
+
+   intact.sa_handler = handler;
+   sigemptyset(&intact.sa_mask);
+   //sigaddset(&intact.sa_mask, SIGIO);
+   sigaction(SIGINT, &intact, NULL);
+
+   fcntl(sock, F_SETOWN, getpid());
+   fcntl(sock, F_SETFL, O_ASYNC);
+
+   slast = srecent = 0;
+   for(;;) {
+	if(srecent > (slast+window-1)){
+	   printf("Window is exhusted, waiting for timer to timeout.\n");
+	   sleep(3);
+	   }
+	else {
+	   fr.header.seqno = srecent;
+	   fr.header.ackno = -1;
+	   fr.header.nakno = -1;
+	   strcpy(fr.data, STR);
+	   timestamp();
+	   printf("TRANSIT: Sending frame[%d]",fr.header.seqno);
+	   send(sock, &fr, sizeof(fr), 0);
+	   value.it_value.tv_sec = TIMEOUT;
+	   setitimer(ITIMER_REAL, &value, 0);
+	   srecent++;
+	   sleep(1);
+	   }
+      }
+
+   close(sock);
+   return 0;
+   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+10. Selective Repeat ARQ (Sender & Receiver)
+
+
+
+
+
+#SR RECEVER
+
+
+
+// sr_receiver.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+#define PORT 50000
+#define MAXBUF 1024
+#define WINDOW_SIZE 4
+
+struct frame {
+    int seqno;
+    char data[MAXBUF];
+};
+
+int received[100] = {0};
+
+int main() {
+    int sock, comm, base = 0;
+    struct sockaddr_in server, client;
+    socklen_t len = sizeof(client);
+    struct frame fr;
+
+    sock = socket(AF_INET, SOCK_STREAM, 0);
+
+    server.sin_family = AF_INET;
+    server.sin_port = htons(PORT);
+    server.sin_addr.s_addr = INADDR_ANY;
+
+    bind(sock, (struct sockaddr*)&server, sizeof(server));
+    listen(sock, 5);
+
+    comm = accept(sock, (struct sockaddr*)&client, &len);
+    printf("SR Receiver Ready\n");
+
+    while(1) {
+        recv(comm, &fr, sizeof(fr), 0);
+
+        if(fr.seqno >= base && fr.seqno < base + WINDOW_SIZE) {
+            printf("Received Frame %d\n", fr.seqno);
+            received[fr.seqno] = 1;
+            send(comm, &fr.seqno, sizeof(fr.seqno), 0);
+
+            while(received[base]) base++;
+        } else {
+            printf("Out of window frame %d discarded\n", fr.seqno);
+        }
+    }
+
+    close(sock);
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+#SR SENDER 
+
+
+
+// sr_sender.c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+#define PORT 50000
+#define MAXBUF 1024
+#define WINDOW_SIZE 4
+#define TOTAL_FRAMES 10
+
+struct frame {
+    int seqno;
+    char data[MAXBUF];
+};
+
+int acked[TOTAL_FRAMES] = {0};
+
+int main(int argc, char *argv[]) {
+    int sock, base = 0;
+    struct sockaddr_in server;
+    struct frame fr[TOTAL_FRAMES];
+
+    for(int i=0;i<TOTAL_FRAMES;i++){
+        fr[i].seqno = i;
+        sprintf(fr[i].data, "Frame %d", i);
+    }
+
+    sock = socket(AF_INET, SOCK_STREAM, 0);
+    server.sin_family = AF_INET;
+    server.sin_port = htons(PORT);
+    inet_pton(AF_INET, argv[1], &server.sin_addr);
+
+    connect(sock, (struct sockaddr*)&server, sizeof(server));
+
+    while(base < TOTAL_FRAMES) {
+
+        for(int i=base; i<base+WINDOW_SIZE && i<TOTAL_FRAMES; i++) {
+            if(!acked[i]) {
+                send(sock, &fr[i], sizeof(fr[i]), 0);
+                printf("Sent Frame %d\n", i);
+            }
+        }
+
+        int ack;
+        recv(sock, &ack, sizeof(ack), 0);
+        printf("ACK received: %d\n", ack);
+
+        acked[ack] = 1;
+
+        while(acked[base]) base++;
+    }
+
+    close(sock);
+    return 0;
+}
