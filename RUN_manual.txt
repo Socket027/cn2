@@ -1,0 +1,89 @@
+////////              CRC                  //////
+
+
+$ ./sender
+
+Enter Data Bits:
+1011001
+
+Enter Generator (Divisor):
+1101
+
+CRC Remainder :
+100
+
+Transmitted Codeword :
+1011001100
+
+
+$ ./receiver
+
+Enter Received Codeword:
+1011001100
+
+Enter Generator (Divisor):
+1101
+
+Remainder:
+000
+
+No Error Detected. Data Accepted.
+
+
+
+///////              gbn          ////////
+
+./receiver <noise_threshold>
+./receiver 10
+
+
+./sender <Receiver_IP> <Window_Size>
+./sender 127.0.0.1 4
+
+
+
+
+
+//////////             SR arq          ////////////////
+
+
+./sr_receiver
+
+
+./sr_sender 127.0.0.1
+
+
+
+
+//////////   Stop and wait          /////////////
+
+
+
+./receiver <noise_threshold>
+./receiver 0
+
+
+./sender <Receiver_IP>
+./sender 127.0.0.1
+
+
+
+/////////////        echo UDP & TCP            ///////////////////
+
+
+
+./server 5000
+
+
+./client 127.0.0.1 5000
+
+
+
+//////////         UNIX socket            ////////////////
+
+gcc unix_tcp_server.c -o server
+./server
+
+
+gcc unix_tcp_client.c -o client
+./client
